@@ -3,7 +3,7 @@
 import { AxiosError } from "axios";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -31,6 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { LogIn } from "lucide-react";
 
+import { useSession } from "@/hooks/use-session";
 import apiClient from "@/lib/api/axios";
 
 const formSchema = z
@@ -81,7 +82,14 @@ const formTransform = (values: z.infer<typeof formSchema>) => {
 
 export default function Page() {
   const router = useRouter();
+  const session = useSession();
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (session && session.authorized) {
+      router.push("/");
+    }
+  }, [session, router]);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -91,22 +99,25 @@ export default function Page() {
     },
   });
 
-  async function onLogin(values: z.infer<typeof formSchema>) {
-    const data = formTransform(values);
-    await apiClient
-      .post("/auth/login", data)
-      .then(() => {
-        setError("");
-        router.push("/");
-      })
-      .catch((error) => {
-        if (error instanceof AxiosError && error.response?.data.detail) {
-          setError(error.response.data.detail);
-        } else {
-          setError("An error occurred, try again later");
-        }
-      });
-  }
+  const onLogin = useCallback(
+    async (values: z.infer<typeof formSchema>) => {
+      const data = formTransform(values);
+      await apiClient
+        .post("/auth/login", data)
+        .then(() => {
+          setError("");
+          router.push("/");
+        })
+        .catch((error) => {
+          if (error instanceof AxiosError && error.response?.data.detail) {
+            setError(error.response.data.detail);
+          } else {
+            setError("An error occurred, try again later");
+          }
+        });
+    },
+    [router],
+  );
 
   return (
     <Dialog open={true}>

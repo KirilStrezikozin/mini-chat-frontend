@@ -1,5 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo } from "react";
+
 import { ChatContent } from "@/components/chat-content";
 import { ChatSidebar } from "@/components/chat-sidebar";
 import {
@@ -7,23 +10,20 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
+
 import { useIsMobile } from "@/hooks/use-mobile";
-import apiClient from "@/lib/api/axios";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo } from "react";
+
+import { useSession } from "@/hooks/use-session";
 
 export default function Home() {
   const router = useRouter();
+  const session = useSession();
 
   useEffect(() => {
-    apiClient
-      .post("/auth/token")
-      .then((resp) => {
-        // TODO: fetch data
-        console.log("SUCCESS", resp);
-      })
-      .catch(() => router.push("/login"));
-  }, []);
+    if (session && !session.authorized) {
+      router.push("/login");
+    }
+  }, [session, router]);
 
   const isMobile = useIsMobile();
 
