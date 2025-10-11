@@ -8,9 +8,23 @@ import {
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useMemo } from "react";
+import apiClient from "@/lib/api/axios";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo } from "react";
 
 export default function Home() {
+  const router = useRouter();
+
+  useEffect(() => {
+    apiClient
+      .post("/auth/token")
+      .then((resp) => {
+        // TODO: fetch data
+        console.log("SUCCESS", resp);
+      })
+      .catch(() => router.push("/login"));
+  }, []);
+
   const isMobile = useIsMobile();
 
   const children = useMemo(() => {

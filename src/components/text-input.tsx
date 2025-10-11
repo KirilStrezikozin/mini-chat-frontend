@@ -23,7 +23,6 @@ export function TextInput({ className, inputRef, ...props }: TextInputProps) {
   }, []);
 
   useEffect(() => {
-    console.log(ref.current);
     const handleSetAutoHeight = () => setAutoHeight(ref.current);
     handleSetAutoHeight();
 
