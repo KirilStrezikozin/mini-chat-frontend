@@ -9,10 +9,37 @@ import {
   ItemTitle,
 } from "./ui/item";
 
+import { useAppSelector } from "@/hooks/redux";
+import { selectActiveChat } from "@/lib/features/chat/slice";
+
 export function ChatContent({
   className,
   ...props
 }: React.ComponentProps<"div">) {
+  const activeChat = useAppSelector(selectActiveChat);
+
+  if (!activeChat) {
+    return (
+      <div
+        className={cn(
+          "flex h-full flex-col justify-between justify-items-stretch",
+          className,
+        )}
+        {...props}
+      >
+        <PaneItem justify="stretch" hint="chat">
+          <ItemContent className="flex flex-col items-center space-x-4">
+            <ItemTitle className="text-lg">No chat selected</ItemTitle>
+            <ItemDescription className="text-md">
+              Pick one from the left sidebar
+            </ItemDescription>
+          </ItemContent>
+          <ItemActions></ItemActions>
+        </PaneItem>
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
@@ -23,8 +50,10 @@ export function ChatContent({
     >
       <PaneItem justify="start" hint="chat">
         <ItemContent className="flex flex-row items-center space-x-4">
-          <ItemTitle className="text-lg">User Name</ItemTitle>
-          <ItemDescription className="text-md">@username</ItemDescription>
+          <ItemTitle className="text-lg">{activeChat.fullname}</ItemTitle>
+          <ItemDescription className="text-md">
+            {activeChat.username}
+          </ItemDescription>
         </ItemContent>
         <ItemActions>
           <ChatProfileDialog />

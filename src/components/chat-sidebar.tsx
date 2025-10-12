@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect } from "react";
 
 import { cn } from "@/lib/utils";
 import { AccountSettingsDialog } from "./account-settings-dialog";
@@ -14,8 +14,14 @@ import {
 } from "./ui/item";
 import { Spinner } from "./ui/spinner";
 
-import { useAppSelector } from "@/hooks/redux";
-import { selectUser } from "@/lib/features/chat/slice";
+import { useAppDispatch, useAppSelector } from "@/hooks/redux";
+import {
+  loadChats,
+  selectActiveChat,
+  selectChats,
+  selectUser,
+  setActiveChat,
+} from "@/lib/features/chat/slice";
 
 export function ChatSearchbar() {
   return null;
@@ -25,8 +31,15 @@ export function ChatSidebar({
   className,
   ...props
 }: React.ComponentProps<"div">) {
-  const [chats, setChats] = useState([]);
   const user = useAppSelector(selectUser);
+  const chats = useAppSelector(selectChats);
+  const activeChat = useAppSelector(selectActiveChat);
+
+  const dispatch = useAppDispatch();
+
+  useEffect(() => {
+    dispatch(loadChats());
+  }, [dispatch]);
 
   return (
     <div
@@ -48,18 +61,35 @@ export function ChatSidebar({
         <ItemContent>
           <Scrollable className="px-2">
             <div className="flex flex-col items-center space-y-2 py-4">
-              {chats.length ? (
-                chats.map((_, i) => (
-                  <Button
-                    key={i}
-                    variant="ghost"
-                    className="flex h-full w-full flex-row justify-start overflow-hidden border py-6"
-                  >
-                    User Chat {i + 1}
-                  </Button>
-                ))
+              {chats ? (
+                chats.length ? (
+                  chats.map((chatInfo) => (
+                    <Button
+                      key={chatInfo.chat_id}
+                      variant="ghost"
+                      className={cn(
+                        "flex h-full w-full flex-row justify-start overflow-hidden border py-6",
+                        chatInfo.id == activeChat?.id
+                          ? "bg-accent text-accent-foreground dark:bg-accent/50"
+                          : "",
+                      )}
+                      onClick={() => dispatch(setActiveChat(chatInfo.id))}
+                    >
+                      <span className="pr-2 text-lg">{chatInfo.fullname}</span>
+                      <span className="text-md text-muted-foreground">
+                        {chatInfo.username}
+                      </span>
+                    </Button>
+                  ))
+                ) : (
+                  <span className="text-md text-muted-foreground">
+                    No chats
+                  </span>
+                )
               ) : (
-                <span className="text-md text-muted-foreground">No chats</span>
+                <div className="pt-4">
+                  <Spinner />
+                </div>
               )}
             </div>
           </Scrollable>
