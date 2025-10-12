@@ -30,7 +30,7 @@ export function PaneItem({
   return (
     <div className={cn(itemStyles({ justify }), className)}>
       {hint && (
-        <span className="text-muted-foreground group-hover:text-foreground bg-background absolute top-0 left-3 z-100 -translate-y-1/2 pr-1 pl-1 text-sm font-medium">
+        <span className="text-muted-foreground group-hover:text-foreground bg-background absolute top-0 left-3 z-10 -translate-y-1/2 pr-1 pl-1 text-sm font-medium">
           {hint}
         </span>
       )}
