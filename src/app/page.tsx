@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
 
 import { ChatContent } from "@/components/chat-content";
@@ -11,27 +10,19 @@ import {
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
 
-import { useAppDispatch, useAppStore } from "@/hooks/redux";
+import { useAppDispatch } from "@/hooks/redux";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useSession } from "@/hooks/use-session";
+import { useEnsureSession } from "@/hooks/use-session";
 import { loadUser } from "@/lib/features/chat/slice";
 
 export default function Home() {
-  const router = useRouter();
-  const session = useSession();
+  useEnsureSession(); /* Automatically  redirects to login if unauthorized. */
 
   const dispatch = useAppDispatch();
-  const store = useAppStore();
-
-  useEffect(() => {
-    if (session && !session.authorized) {
-      router.push("/login");
-    }
-  }, [session, router]);
 
   useEffect(() => {
     dispatch(loadUser());
-  }, [store, dispatch]);
+  }, [dispatch]);
 
   const isMobile = useIsMobile();
 
