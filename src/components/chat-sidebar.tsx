@@ -18,7 +18,7 @@ import { useAppDispatch, useAppSelector } from "@/hooks/redux";
 import {
   loadChats,
   selectActiveChat,
-  selectChats,
+  selectChatsInfo,
   selectUser,
   setActiveChat,
 } from "@/lib/features/chat/slice";
@@ -32,7 +32,7 @@ export function ChatSidebar({
   ...props
 }: React.ComponentProps<"div">) {
   const user = useAppSelector(selectUser);
-  const chats = useAppSelector(selectChats);
+  const chats = useAppSelector(selectChatsInfo);
   const activeChat = useAppSelector(selectActiveChat);
 
   const dispatch = useAppDispatch();
@@ -75,16 +75,14 @@ export function ChatSidebar({
                       )}
                       onClick={() => dispatch(setActiveChat(chatInfo.id))}
                     >
-                      <span className="pr-2 text-lg">{chatInfo.fullname}</span>
-                      <span className="text-md text-muted-foreground">
+                      <span className="pr-2">{chatInfo.fullname}</span>
+                      <span className="text-muted-foreground">
                         {chatInfo.username}
                       </span>
                     </Button>
                   ))
                 ) : (
-                  <span className="text-md text-muted-foreground">
-                    No chats
-                  </span>
+                  <span className="text-muted-foreground">No chats</span>
                 )
               ) : (
                 <div className="pt-4">
@@ -99,7 +97,7 @@ export function ChatSidebar({
         <ItemContent>
           {user ? (
             <>
-              <ItemTitle>{user?.fullname}</ItemTitle>
+              <ItemTitle className="text-lg">{user?.fullname}</ItemTitle>
               <ItemDescription>{user?.username}</ItemDescription>
             </>
           ) : (

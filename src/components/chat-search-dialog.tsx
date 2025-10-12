@@ -27,7 +27,11 @@ import { cn } from "@/lib/utils";
 import apiClient from "@/lib/api/axios";
 
 import { useAppDispatch, useAppSelector } from "@/hooks/redux";
-import { addChat, selectChats, setActiveChat } from "@/lib/features/chat/slice";
+import {
+  addChat,
+  selectChatsInfo,
+  setActiveChat,
+} from "@/lib/features/chat/slice";
 
 interface ChatSearchState {
   currentSearch?: string;
@@ -41,7 +45,7 @@ export function ChatSearchDialog() {
     ID | undefined
   >(undefined);
 
-  const chats = useAppSelector(selectChats);
+  const chats = useAppSelector(selectChatsInfo);
   const dispatch = useAppDispatch();
 
   const handleSearch = useCallback(
@@ -70,7 +74,7 @@ export function ChatSearchDialog() {
 
       setTimeout(() => {
         apiClient
-          .get(`chats/search/${by}`, {
+          .get(`chat/search/${by}`, {
             params: {
               contains: search,
               count: undefined, // TODO: paginate
@@ -104,7 +108,7 @@ export function ChatSearchDialog() {
 
       setLoadingChatWithUserID(searchResult.id);
       apiClient
-        .get("chats/new", {
+        .get("chat/new", {
           params: {
             with_user_id: searchResult.id,
           },
@@ -142,7 +146,7 @@ export function ChatSearchDialog() {
           <DialogHeader>
             <DialogTitle>
               <Input
-                className="text-md h-18 font-medium sm:text-2xl"
+                className="h-18 font-medium sm:text-2xl"
                 placeholder="Search by @username or name"
                 onChange={(e) => handleSearch(e.target.value)}
               />
@@ -169,15 +173,13 @@ export function ChatSearchDialog() {
                       <span className="pr-2 text-lg">
                         {searchResult.fullname}
                       </span>
-                      <span className="text-md text-muted-foreground">
+                      <span className="text-muted-foreground">
                         {searchResult.username}
                       </span>
                     </DialogClose>
                   ))
                 ) : (
-                  <span className="text-md text-muted-foreground">
-                    No results
-                  </span>
+                  <span className="text-muted-foreground">No results</span>
                 )}
               </div>
             </Scrollable>
