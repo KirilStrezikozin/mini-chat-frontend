@@ -1,6 +1,9 @@
 import * as z from "zod";
 
 export const IDSchema = z.uuidv4();
+export const UserIDSchema = IDSchema;
+
+export type ID = z.infer<typeof IDSchema>;
 
 export const FullNameSchema = z
   .string()
@@ -31,6 +34,10 @@ export const EmailSchema = z
     error: "Must be at most 50 characters long",
   });
 
+export const PasswordSchema = z.string().min(8, {
+  error: "Must be at least 8 characters long",
+});
+
 export const UserSchema = z.object({
   fullname: FullNameSchema,
   username: UserNameSchema,
@@ -39,21 +46,29 @@ export const UserSchema = z.object({
 
 export type User = z.infer<typeof UserSchema>;
 
-export const ChatSearchResultsSchema = z
-  .object({
-    id: IDSchema,
-    fullname: FullNameSchema,
-    username: UserNameSchema,
-  })
-  .array();
-
-export type ChatSearchResults = z.infer<typeof ChatSearchResultsSchema>;
-
 export const ChatSchema = z.object({
   id: IDSchema,
-  withUserId: IDSchema,
+});
+
+export const ChatSearchResultSchema = z.object({
+  id: UserIDSchema,
   fullname: FullNameSchema,
   username: UserNameSchema,
 });
 
-export type Chat = z.infer<typeof ChatSchema>;
+export const ChatSearchResultArraySchema = ChatSearchResultSchema.array();
+
+export type ChatSearchResult = z.infer<typeof ChatSearchResultSchema>;
+
+export const ChatInfoSchema = z.object({
+  chat_id: IDSchema,
+  id: UserIDSchema /* Chat with user with this id. */,
+  fullname: FullNameSchema,
+  username: UserNameSchema,
+});
+
+export type ChatInfo = z.infer<typeof ChatInfoSchema>;
+
+export const ChatInfoArraySchema = ChatInfoSchema.array();
+
+export type ChatInfoArray = z.infer<typeof ChatInfoArraySchema>;
