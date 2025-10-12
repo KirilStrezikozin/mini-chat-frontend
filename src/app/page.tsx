@@ -11,19 +11,27 @@ import {
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
 
+import { useAppDispatch, useAppStore } from "@/hooks/redux";
 import { useIsMobile } from "@/hooks/use-mobile";
-
 import { useSession } from "@/hooks/use-session";
+import { loadUser } from "@/lib/features/chat/slice";
 
 export default function Home() {
   const router = useRouter();
   const session = useSession();
+
+  const dispatch = useAppDispatch();
+  const store = useAppStore();
 
   useEffect(() => {
     if (session && !session.authorized) {
       router.push("/login");
     }
   }, [session, router]);
+
+  useEffect(() => {
+    dispatch(loadUser());
+  }, [store, dispatch]);
 
   const isMobile = useIsMobile();
 

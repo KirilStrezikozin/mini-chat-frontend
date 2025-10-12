@@ -13,15 +13,20 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { LogOut, Settings, SquareX } from "lucide-react";
+import { Spinner } from "./ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 import apiClient from "@/lib/api/axios";
-import { Spinner } from "./ui/spinner";
+
+import { useAppSelector } from "@/hooks/redux";
+import { selectUser } from "@/lib/features/chat/slice";
 
 export function AccountSettingsDialog() {
   const router = useRouter();
   const [accountActionPending, setAccountActionPending] = useState(false);
   const [error, setError] = useState("");
+
+  const user = useAppSelector(selectUser);
 
   const handleLogout = useCallback(async () => {
     setAccountActionPending(true);
@@ -51,8 +56,10 @@ export function AccountSettingsDialog() {
         </DialogTrigger>
         <DialogContent className="w-full font-mono" showCloseButton={false}>
           <DialogHeader className="pt-50 pb-10">
-            <DialogTitle>My User</DialogTitle>
-            <DialogDescription>@myusername</DialogDescription>
+            <DialogTitle>{user ? user.fullname : "Loading..."}</DialogTitle>
+            <DialogDescription>
+              {user ? user.username : "Loading..."}
+            </DialogDescription>
           </DialogHeader>
           {error ? (
             <span className="text-normal text-destructive">{error}</span>
@@ -86,7 +93,7 @@ export function AccountSettingsDialog() {
           </div>
           <DialogFooter className="text-muted-foreground flex flex-row justify-start sm:justify-start">
             <span className="text-xs">Account and settings</span>
-            {accountActionPending && <Spinner />}
+            {(!user || accountActionPending) && <Spinner />}
           </DialogFooter>
         </DialogContent>
       </form>
