@@ -5,45 +5,36 @@ import apiClient from "@/lib/api/axios";
 import { AppThunk, RootState } from "@/lib/store";
 
 import {
-  ChatInfo,
-  ChatInfoArray,
+  ChatNotFoundError,
+  ChatWithUserExistsError,
+  UserNotLoadedError,
+} from "./error";
+import {
+  type ChatInfo,
+  type ChatInfoArray,
   ChatInfoArraySchema,
   FullNameSchema,
-  ID,
+  type ID,
+  type Message,
+  MessageArray,
+  MessageArraySchema,
+  type User,
   UserNameSchema,
   UserSchema,
-  type User,
 } from "./schema";
 
 interface ChatState {
   user?: User;
   error?: string;
-  chats?: ChatInfoArray;
+  chatsInfo?: ChatInfoArray;
+  chatsMessages?: (MessageArray | undefined)[];
   activeChatUserID?: ID;
+  messageText: string;
 }
 
-const initialState: ChatState = {};
-
-class ChatWithUserExistsError extends Error {
-  constructor() {
-    super("Cannot add a new chat with this user, the chat already exists");
-    this.name = "ChatWithUserExistsError";
-  }
-}
-
-class ChatNotFoundError extends Error {
-  constructor() {
-    super("Chat with this user does not exist");
-    this.name = "ChatNotFoundError";
-  }
-}
-
-class UserNotLoadedError extends Error {
-  constructor() {
-    super("User data has not been loaded");
-    this.name = "UserNotLoadedError";
-  }
-}
+const initialState: ChatState = {
+  messageText: "",
+};
 
 export const chatSlice = createSlice({
   name: "chat",
@@ -76,50 +67,90 @@ export const chatSlice = createSlice({
     },
     addChat: (state, action: PayloadAction<ChatInfo>) => {
       const newChat = action.payload;
-      if (!state.chats) {
-        state.chats = [];
-      } else if (state.chats.find((chat) => chat.id === newChat.id)) {
+      if (!state.chatsInfo || !state.chatsMessages) {
+        state.chatsInfo = [];
+        state.chatsMessages = [];
+      } else if (state.chatsInfo.find((chat) => chat.id === newChat.id)) {
         throw new ChatWithUserExistsError();
       }
-      console.log("add new: ", action.payload);
-      state.chats.push(newChat);
+      state.chatsInfo.push(newChat);
+      state.chatsMessages.push(undefined);
       state.activeChatUserID = newChat.id;
     },
     removeChat: (state, action: PayloadAction<ID>) => {
-      const index = state.chats?.findIndex(
+      const index = state.chatsInfo?.findIndex(
         (chat) => chat.id === action.payload,
       );
-      if (index == undefined) {
+      if (index === undefined || index === -1) {
         throw new ChatNotFoundError();
       }
-      if (state.activeChatUserID === state.chats![index].id) {
+      if (state.activeChatUserID === state.chatsInfo![index].id) {
         state.activeChatUserID = undefined;
       }
-      state.chats!.splice(index, 1);
+      state.chatsInfo!.splice(index, 1);
+      state.chatsMessages!.splice(index, 1);
     },
-    setChats: (state, action: PayloadAction<ChatState["chats"]>) => {
-      state.chats = action.payload;
+    setChats: (state, action: PayloadAction<ChatState["chatsInfo"]>) => {
+      state.chatsInfo = action.payload;
+      state.chatsMessages = state.chatsInfo
+        ? Array(state.chatsInfo.length).fill(undefined)
+        : undefined;
     },
     setActiveChat: (state, action: PayloadAction<ID>) => {
-      console.log("set active: ", action.payload);
       if (
-        !state.chats ||
-        !state.chats.find((chat) => chat.id === action.payload)
+        !state.chatsInfo ||
+        !state.chatsInfo.find((chat) => chat.id === action.payload)
       ) {
         throw new ChatNotFoundError();
       }
       state.activeChatUserID = action.payload;
     },
+    setMessageText: (
+      state,
+      action: PayloadAction<ChatState["messageText"]>,
+    ) => {
+      state.messageText = action.payload;
+    },
+    setChatMessages: (
+      state,
+      action: PayloadAction<{ chatID: ID; messages: MessageArray }>,
+    ) => {
+      const index = state.chatsInfo?.findIndex(
+        (chat) => chat.chat_id == action.payload.chatID,
+      );
+      if (index === undefined || index === -1) {
+        throw new ChatNotFoundError();
+      }
+      state.chatsMessages![index] = action.payload.messages;
+    },
+    addMessage: (state, action: PayloadAction<Message>) => {
+      const index = state.chatsInfo?.findIndex(
+        (chat) => chat.chat_id == action.payload.chat_id,
+      );
+      if (index === undefined || index === -1) {
+        throw new ChatNotFoundError();
+      }
+      if (!state.chatsMessages![index]) state.chatsMessages![index] = [];
+      state.chatsMessages![index].push(action.payload);
+    },
   },
 });
 
+export const selectMessageText = (state: RootState) => state.chat.messageText;
 export const selectUser = (state: RootState) => state.chat.user;
 export const selectError = (state: RootState) => state.chat.error;
-export const selectChats = (state: RootState) => state.chat.chats;
+export const selectChatsInfo = (state: RootState) => state.chat.chatsInfo;
 export const selectActiveChat = (state: RootState) => {
-  if (!state.chat.chats) return undefined;
+  if (!state.chat.chatsInfo) return undefined;
   const id = state.chat.activeChatUserID;
-  return id ? state.chat.chats.find((chat) => chat.id === id) : undefined;
+  return id ? state.chat.chatsInfo.find((chat) => chat.id === id) : undefined;
+};
+export const selectActiveChatMessages = (state: RootState) => {
+  if (!state.chat.chatsInfo) return undefined;
+  const id = state.chat.activeChatUserID;
+  const index = state.chat.chatsInfo.findIndex((chat) => chat.id === id);
+  if (index === undefined || index === -1) return undefined;
+  return state.chat.chatsMessages ? state.chat.chatsMessages[index] : undefined;
 };
 
 export const loadUser = (): AppThunk => {
@@ -140,12 +171,33 @@ export const loadChats = (): AppThunk => {
   return async (dispatch) => {
     const error = "Could not load chats";
     apiClient
-      .get("/chats")
+      .get("/user/chats")
       .then((resp) => {
         const res = ChatInfoArraySchema.safeParse(resp.data);
         if (res.success) dispatch(setChats(res.data));
         else dispatch(setError(error));
-        console.log(res.success);
+      })
+      .catch(() => dispatch(setError(error)));
+  };
+};
+
+export const loadChatMessages = (chatID: ID): AppThunk => {
+  return async (dispatch) => {
+    const error = "Could not load messages for this chat";
+    apiClient
+      .get("/chat/messages", {
+        params: {
+          chat_id: chatID,
+          since: 0,
+          count: 100,
+          // TODO: set since, until, count (pagination)
+        },
+      })
+      .then((resp) => {
+        const res = MessageArraySchema.safeParse(resp.data);
+        if (res.success) {
+          dispatch(setChatMessages({ chatID: chatID, messages: res.data }));
+        }
       })
       .catch(() => dispatch(setError(error)));
   };
@@ -155,7 +207,7 @@ export const leaveChat = (chatID: ID, withUserID: ID): AppThunk => {
   return async (dispatch) => {
     const error = "Could not leave chat";
     apiClient
-      .post("/chats/leave", { id: chatID })
+      .post("/chat/leave", { id: chatID })
       .then(() => dispatch(removeChat(withUserID)))
       .catch(() => dispatch(setError(error)));
   };
@@ -170,6 +222,9 @@ export const {
   removeChat,
   setChats,
   setActiveChat,
+  setMessageText,
+  setChatMessages,
+  addMessage,
 } = chatSlice.actions;
 
 export default chatSlice.reducer;

@@ -72,3 +72,17 @@ export type ChatInfo = z.infer<typeof ChatInfoSchema>;
 export const ChatInfoArraySchema = ChatInfoSchema.array();
 
 export type ChatInfoArray = z.infer<typeof ChatInfoArraySchema>;
+
+export const MessageSchema = z.object({
+  chat_id: IDSchema,
+  sender_id: IDSchema,
+  id: UserIDSchema /* Sender ID. */,
+  content: z.string().max(5000),
+  timestamp: z.iso.datetime({ local: true }),
+});
+
+export type Message = z.infer<typeof MessageSchema>;
+
+export const MessageArraySchema = MessageSchema.array();
+
+export type MessageArray = z.infer<typeof MessageArraySchema>;
