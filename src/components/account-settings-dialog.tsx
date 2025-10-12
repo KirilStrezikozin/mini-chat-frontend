@@ -42,6 +42,7 @@ import {
   editUserName,
   selectUser,
 } from "@/lib/features/chat/slice";
+import { ThemeToggle } from "./theme-toggle";
 
 const userNameFormSchema = z.object({
   username: UserNameSchema,
@@ -300,6 +301,7 @@ export function AccountSettingsDialog() {
           ) : null}
           <EditProfileForms />
           <div className="flex flex-col space-y-2 py-2">
+            <ThemeToggle />
             <Button
               variant="outline"
               className="p-0"
