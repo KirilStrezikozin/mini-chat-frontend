@@ -18,6 +18,7 @@ import {
   type Message,
   MessageArray,
   MessageArraySchema,
+  MessageSchema,
   type User,
   UserNameSchema,
   UserSchema,
@@ -47,18 +48,14 @@ export const chatSlice = createSlice({
       state,
       action: PayloadAction<z.infer<typeof UserNameSchema>>,
     ) => {
-      if (!state.user) {
-        throw new UserNotLoadedError();
-      }
+      if (!state.user) throw new UserNotLoadedError();
       state.user.username = action.payload;
     },
     editFullName: (
       state,
       action: PayloadAction<z.infer<typeof FullNameSchema>>,
     ) => {
-      if (!state.user) {
-        throw new UserNotLoadedError();
-      }
+      if (!state.user) throw new UserNotLoadedError();
       state.user.fullname = action.payload;
     },
     setError: (state, action: PayloadAction<ChatState["error"]>) => {
@@ -67,12 +64,14 @@ export const chatSlice = createSlice({
     },
     addChat: (state, action: PayloadAction<ChatInfo>) => {
       const newChat = action.payload;
+
       if (!state.chatsInfo || !state.chatsMessages) {
         state.chatsInfo = [];
         state.chatsMessages = [];
       } else if (state.chatsInfo.find((chat) => chat.id === newChat.id)) {
         throw new ChatWithUserExistsError();
       }
+
       state.chatsInfo.push(newChat);
       state.chatsMessages.push(undefined);
       state.activeChatUserID = newChat.id;
@@ -81,12 +80,15 @@ export const chatSlice = createSlice({
       const index = state.chatsInfo?.findIndex(
         (chat) => chat.id === action.payload,
       );
+
       if (index === undefined || index === -1) {
         throw new ChatNotFoundError();
       }
+
       if (state.activeChatUserID === state.chatsInfo![index].id) {
         state.activeChatUserID = undefined;
       }
+
       state.chatsInfo!.splice(index, 1);
       state.chatsMessages!.splice(index, 1);
     },
@@ -118,18 +120,22 @@ export const chatSlice = createSlice({
       const index = state.chatsInfo?.findIndex(
         (chat) => chat.chat_id == action.payload.chatID,
       );
+
       if (index === undefined || index === -1) {
         throw new ChatNotFoundError();
       }
+
       state.chatsMessages![index] = action.payload.messages;
     },
     addMessage: (state, action: PayloadAction<Message>) => {
       const index = state.chatsInfo?.findIndex(
         (chat) => chat.chat_id == action.payload.chat_id,
       );
+
       if (index === undefined || index === -1) {
         throw new ChatNotFoundError();
       }
+
       if (!state.chatsMessages![index]) state.chatsMessages![index] = [];
       state.chatsMessages![index].push(action.payload);
     },
@@ -140,11 +146,13 @@ export const selectMessageText = (state: RootState) => state.chat.messageText;
 export const selectUser = (state: RootState) => state.chat.user;
 export const selectError = (state: RootState) => state.chat.error;
 export const selectChatsInfo = (state: RootState) => state.chat.chatsInfo;
+
 export const selectActiveChat = (state: RootState) => {
   if (!state.chat.chatsInfo) return undefined;
   const id = state.chat.activeChatUserID;
   return id ? state.chat.chatsInfo.find((chat) => chat.id === id) : undefined;
 };
+
 export const selectActiveChatMessages = (state: RootState) => {
   if (!state.chat.chatsInfo) return undefined;
   const id = state.chat.activeChatUserID;
@@ -189,7 +197,7 @@ export const loadChatMessages = (chatID: ID): AppThunk => {
         params: {
           chat_id: chatID,
           since: 0,
-          count: 100,
+          count: 10000,
           // TODO: set since, until, count (pagination)
         },
       })
@@ -210,6 +218,18 @@ export const leaveChat = (chatID: ID, withUserID: ID): AppThunk => {
       .post("/chat/leave", { id: chatID })
       .then(() => dispatch(removeChat(withUserID)))
       .catch(() => dispatch(setError(error)));
+  };
+};
+
+export const handleIncomingMessage = (data: unknown): AppThunk => {
+  return (dispatch) => {
+    try {
+      const res = MessageSchema.parse(JSON.parse(data as string));
+      dispatch(addMessage(res));
+      /* eslint-disable-next-line @typescript-eslint/no-unused-vars */
+    } catch (error) {
+      dispatch(setError("Could not load incoming messages"));
+    }
   };
 };
 
