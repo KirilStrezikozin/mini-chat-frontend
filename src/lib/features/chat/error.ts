@@ -12,6 +12,13 @@ export class ChatNotFoundError extends Error {
   }
 }
 
+export class MessageNotFoundError extends Error {
+  constructor() {
+    super("Message could not be not found");
+    this.name = "MessageNotFoundError";
+  }
+}
+
 export class UserNotLoadedError extends Error {
   constructor() {
     super("User data has not been loaded");

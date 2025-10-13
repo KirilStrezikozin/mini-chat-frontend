@@ -86,3 +86,15 @@ export type Message = z.infer<typeof MessageSchema>;
 export const MessageArraySchema = MessageSchema.array();
 
 export type MessageArray = z.infer<typeof MessageArraySchema>;
+
+export const MessageAnnouncementSchema = z
+  .object({
+    announcement_type: z.literal("message/put"),
+    message: MessageSchema,
+  })
+  .or(
+    z.object({
+      announcement_type: z.literal("message/delete"),
+      message: MessageSchema.pick({ chat_id: true, id: true }),
+    }),
+  );
