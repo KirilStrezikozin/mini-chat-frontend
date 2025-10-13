@@ -38,6 +38,7 @@ export function TextInput({ className, inputRef, ...props }: TextInputProps) {
       data-slot="textarea"
       rows={1}
       onInput={(e) => setAutoHeight(e.currentTarget)}
+      onClick={(e) => setAutoHeight(e.currentTarget)}
       /* Loose focus if ESC is pressed down. */
       onKeyDown={(e) => {
         if (e.code === "Escape") e.currentTarget.blur();

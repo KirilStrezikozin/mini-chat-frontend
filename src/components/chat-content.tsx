@@ -1,7 +1,15 @@
-import { cn } from "@/lib/utils";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { ChatProfileDialog } from "./chat-profile-dialog";
 import MessageInput from "./message-input";
 import { PaneItem } from "./pane";
+import Scrollable from "./scrollable";
 import {
   ItemActions,
   ItemContent,
@@ -9,15 +17,20 @@ import {
   ItemTitle,
 } from "./ui/item";
 
+import { cn } from "@/lib/utils";
+
 import { useAppDispatch, useAppSelector } from "@/hooks/redux";
+import { ID } from "@/lib/features/chat/schema";
 import {
+  handleDeleteMessage,
+  handleEditMessage,
   loadChatMessages,
   selectActiveChat,
   selectActiveChatMessages,
   selectUser,
 } from "@/lib/features/chat/slice";
-import { useEffect, useRef } from "react";
-import Scrollable from "./scrollable";
+import { TextInput } from "./text-input";
+import { Button } from "./ui/button";
 
 export function MessageArea() {
   const user = useAppSelector(selectUser);
@@ -26,51 +39,152 @@ export function MessageArea() {
   const dispatch = useAppDispatch();
 
   const lastMessageRef = useRef<HTMLDivElement>(null);
+  const editMessageInputRef = useRef<HTMLTextAreaElement>(null);
+  const [editMessageID, setEditMessageID] = useState<ID | undefined>();
+
+  useEffect(() => {
+    if (!activeChat) return;
+    dispatch(loadChatMessages(activeChat.chat_id));
+  }, [dispatch, activeChat]);
 
   useEffect(() => {
     lastMessageRef.current?.scrollIntoView({ behavior: "instant" });
-    if (activeChatMessages || !activeChat) return;
-    dispatch(loadChatMessages(activeChat.chat_id));
-  }, [dispatch, activeChat, activeChatMessages]);
+  }, [activeChatMessages]);
+
+  const handleEdiMessageCallback = useCallback(
+    (chatID: ID, messageIndex: number, messageID: ID) => {
+      if (
+        !editMessageInputRef.current ||
+        !/\S/.test(editMessageInputRef.current.value)
+      )
+        return;
+      dispatch(
+        handleEditMessage(
+          chatID,
+          messageIndex,
+          messageID,
+          editMessageInputRef.current.value,
+        ),
+      );
+      setEditMessageID(undefined);
+    },
+    [dispatch, editMessageInputRef],
+  );
 
   return activeChat && user ? (
     <ItemContent>
       <Scrollable className="flex flex-col space-y-8 p-2">
-        {activeChatMessages?.map((message) => {
+        {activeChatMessages?.map((message, messageIndex) => {
           const iAmSender = activeChat.id !== message.sender_id;
           return (
             <div
-              className="hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 flex flex-col p-4"
+              className={cn(
+                "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 flex flex-col p-4 text-base",
+              )}
               key={message.id}
               ref={lastMessageRef}
             >
-              <div
-                className={cn(
-                  "flex flex-row space-x-4",
-                  iAmSender ? "justify-end" : "",
-                )}
-              >
-                <span className="font-semibold">
-                  {iAmSender ? user.username : activeChat.username}
-                </span>
-                <span className="text-muted-foreground text-sm">
-                  {new Date(message.timestamp).toLocaleString(undefined, {
-                    year: "2-digit",
-                    month: "2-digit",
-                    day: "2-digit",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
-              </div>
-              <div
-                className={cn(
-                  "flex flex-row py-2",
-                  iAmSender ? "justify-end" : "",
-                )}
-              >
-                {message.content}
-              </div>
+              <ContextMenu>
+                <ContextMenuTrigger>
+                  <div
+                    className={cn(
+                      "flex flex-row items-center space-x-4",
+                      iAmSender ? "justify-end" : "",
+                    )}
+                  >
+                    <span className="font-semibold">
+                      {iAmSender ? user.username : activeChat.username}
+                    </span>
+                    <span className="text-muted-foreground text-xs">
+                      {new Date(message.timestamp).toLocaleString(undefined, {
+                        year: "2-digit",
+                        month: "2-digit",
+                        day: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </div>
+                  <div
+                    className={cn(
+                      "flex w-full flex-row py-2 whitespace-pre-line",
+                      iAmSender ? "justify-end text-right" : "",
+                      editMessageID === message.id
+                        ? "my-2 border px-4 py-8"
+                        : "",
+                    )}
+                  >
+                    {editMessageID === message.id ? (
+                      <TextInput
+                        className="scrollbar-hide h-full max-h-120 px-0 font-medium"
+                        placeholder={
+                          activeChat
+                            ? "Message " + activeChat.username
+                            : "Type a message"
+                        }
+                        defaultValue={message.content}
+                        ref={editMessageInputRef}
+                        onKeyDown={async (e) => {
+                          if (e.code === "Escape") {
+                            setEditMessageID(undefined);
+                          } else if (e.code === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            handleEdiMessageCallback(
+                              activeChat.chat_id,
+                              messageIndex,
+                              message.id,
+                            );
+                          }
+                        }}
+                      />
+                    ) : (
+                      message.content
+                    )}
+                  </div>
+                </ContextMenuTrigger>
+                {iAmSender && editMessageID !== message.id ? (
+                  <ContextMenuContent>
+                    <ContextMenuItem
+                      onClick={() => setEditMessageID(message.id)}
+                    >
+                      Edit
+                    </ContextMenuItem>
+                    <ContextMenuItem
+                      onClick={() =>
+                        dispatch(
+                          handleDeleteMessage(activeChat.chat_id, message.id),
+                        )
+                      }
+                    >
+                      Delete
+                    </ContextMenuItem>
+                  </ContextMenuContent>
+                ) : null}
+              </ContextMenu>
+              {editMessageID === message.id && (
+                <div className="flex flex-row justify-end space-x-2">
+                  <Button
+                    variant="outline"
+                    className="w-20"
+                    onClick={() =>
+                      handleEdiMessageCallback(
+                        activeChat.chat_id,
+                        messageIndex,
+                        message.id,
+                      )
+                    }
+                  >
+                    Save
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-20"
+                    onClick={() => setEditMessageID(undefined)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              )}
             </div>
           );
         })}
@@ -114,9 +228,11 @@ export function ChatContent({
       {...props}
     >
       <PaneItem justify="start" hint="chat">
-        <ItemContent className="flex flex-row items-center space-x-4">
+        <ItemContent className="flex flex-row items-end space-x-4">
           <ItemTitle className="text-lg">{activeChat.fullname}</ItemTitle>
-          <ItemDescription>{activeChat.username}</ItemDescription>
+          <ItemDescription className="text-base">
+            {activeChat.username}
+          </ItemDescription>
         </ItemContent>
         <ItemActions>
           <ChatProfileDialog />
