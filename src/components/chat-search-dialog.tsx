@@ -30,7 +30,8 @@ import { useAppDispatch, useAppSelector } from "@/hooks/redux";
 import {
   addChat,
   selectChatsInfo,
-  setActiveChat,
+  setCurrentChat,
+  setError,
 } from "@/lib/features/chat/slice";
 
 interface ChatSearchState {
@@ -103,7 +104,7 @@ export function ChatSearchDialog() {
     (searchResult: ChatSearchResult) => {
       if (loadingChatWithUserID !== undefined) return;
       else if (chats?.find((chat) => chat.id === searchResult.id)) {
-        dispatch(setActiveChat(searchResult.id));
+        dispatch(setCurrentChat(searchResult.id));
       }
 
       setLoadingChatWithUserID(searchResult.id);
@@ -125,7 +126,7 @@ export function ChatSearchDialog() {
             }),
           );
         })
-        .catch(() => {})
+        .catch(() => dispatch(setError("Could not add a chat")))
         .finally(() => setLoadingChatWithUserID(undefined));
     },
     [chats, dispatch, loadingChatWithUserID],

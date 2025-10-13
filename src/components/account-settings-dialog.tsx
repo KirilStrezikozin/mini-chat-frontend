@@ -333,7 +333,7 @@ export function AccountSettingsDialog() {
             )}
           </div>
           <DialogFooter className="text-muted-foreground flex flex-row justify-start sm:justify-start">
-            <span className="text-xs">Account and settings</span>
+            <span className="text-xs">Your account and profile</span>
             {(!user || accountActionPending) && <Spinner />}
           </DialogFooter>
         </DialogContent>

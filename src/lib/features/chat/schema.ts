@@ -4,6 +4,9 @@ export const IDSchema = z.uuidv4();
 export const UserIDSchema = IDSchema;
 
 export type ID = z.infer<typeof IDSchema>;
+export type UserID = ID;
+export type ChatID = ID;
+export type MessageID = ID;
 
 export const FullNameSchema = z
   .string()
@@ -87,6 +90,26 @@ export const MessageArraySchema = MessageSchema.array();
 
 export type MessageArray = z.infer<typeof MessageArraySchema>;
 
+export const AttachmentSchema = z.object({
+  id: IDSchema,
+  message_id: IDSchema,
+  content_type: z.string(),
+  filename: z.string(),
+  timestamp: z.iso.datetime({ local: true }),
+});
+
+export type Attachment = z.infer<typeof AttachmentSchema>;
+
+export const AttachmentArraySchema = AttachmentSchema.array();
+
+export type AttachmentArray = z.infer<typeof AttachmentArraySchema>;
+
+export const PresignedAttachmentSchema = z.object({
+  url: z.url(),
+  allowed_method: z.literal("put", "get"),
+  attachment: AttachmentSchema,
+});
+
 export const MessageAnnouncementSchema = z
   .object({
     announcement_type: z.literal("message/put"),
@@ -96,5 +119,11 @@ export const MessageAnnouncementSchema = z
     z.object({
       announcement_type: z.literal("message/delete"),
       message: MessageSchema.pick({ chat_id: true, id: true }),
+    }),
+  )
+  .or(
+    z.object({
+      announcement_type: z.literal("message/attachment"),
+      attachment: AttachmentSchema,
     }),
   );

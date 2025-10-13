@@ -20,22 +20,26 @@ import {
 import { cn } from "@/lib/utils";
 
 import { useAppDispatch, useAppSelector } from "@/hooks/redux";
+import apiClient from "@/lib/api/axios";
 import { ID } from "@/lib/features/chat/schema";
 import {
   handleDeleteMessage,
   handleEditMessage,
-  loadChatMessages,
-  selectActiveChat,
-  selectActiveChatMessages,
+  loadChat,
+  selectCurrentChat,
+  selectCurrentChatInfo,
   selectUser,
 } from "@/lib/features/chat/slice";
+import Link from "next/link";
 import { TextInput } from "./text-input";
 import { Button } from "./ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 export function MessageArea() {
   const user = useAppSelector(selectUser);
-  const activeChat = useAppSelector(selectActiveChat);
-  const activeChatMessages = useAppSelector(selectActiveChatMessages);
+  const currentChatInfo = useAppSelector(selectCurrentChatInfo);
+  const currentChatData = useAppSelector(selectCurrentChat);
+
   const dispatch = useAppDispatch();
 
   const lastMessageRef = useRef<HTMLDivElement>(null);
@@ -43,16 +47,16 @@ export function MessageArea() {
   const [editMessageID, setEditMessageID] = useState<ID | undefined>();
 
   useEffect(() => {
-    if (!activeChat) return;
-    dispatch(loadChatMessages(activeChat.chat_id));
-  }, [dispatch, activeChat]);
+    if (!currentChatInfo) return;
+    dispatch(loadChat(currentChatInfo.chat_id));
+  }, [dispatch, currentChatInfo]);
 
   useEffect(() => {
     lastMessageRef.current?.scrollIntoView({ behavior: "instant" });
-  }, [activeChatMessages]);
+  }, [currentChatData]);
 
-  const handleEdiMessageCallback = useCallback(
-    (chatID: ID, messageIndex: number, messageID: ID) => {
+  const handleEditMessageCallback = useCallback(
+    (messageIndex: number, messageID: ID) => {
       if (
         !editMessageInputRef.current ||
         !/\S/.test(editMessageInputRef.current.value)
@@ -60,7 +64,6 @@ export function MessageArea() {
         return;
       dispatch(
         handleEditMessage(
-          chatID,
           messageIndex,
           messageID,
           editMessageInputRef.current.value,
@@ -71,11 +74,14 @@ export function MessageArea() {
     [dispatch, editMessageInputRef],
   );
 
-  return activeChat && user ? (
+  return currentChatInfo && user ? (
     <ItemContent>
       <Scrollable className="flex flex-col space-y-8 p-2">
-        {activeChatMessages?.map((message, messageIndex) => {
-          const iAmSender = activeChat.id !== message.sender_id;
+        {currentChatData?.messages.map((message, messageIndex) => {
+          const iAmSender = currentChatInfo.id !== message.sender_id;
+          const attachments = currentChatData.attachments.filter(
+            (v) => v.message_id === message.id,
+          );
           return (
             <div
               className={cn(
@@ -93,7 +99,7 @@ export function MessageArea() {
                     )}
                   >
                     <span className="font-semibold">
-                      {iAmSender ? user.username : activeChat.username}
+                      {iAmSender ? user.username : currentChatInfo.username}
                     </span>
                     <span className="text-muted-foreground text-xs">
                       {new Date(message.timestamp).toLocaleString(undefined, {
@@ -118,8 +124,8 @@ export function MessageArea() {
                       <TextInput
                         className="scrollbar-hide h-full max-h-120 px-0 font-medium"
                         placeholder={
-                          activeChat
-                            ? "Message " + activeChat.username
+                          currentChatInfo
+                            ? "Message " + currentChatInfo.username
                             : "Type a message"
                         }
                         defaultValue={message.content}
@@ -129,11 +135,7 @@ export function MessageArea() {
                             setEditMessageID(undefined);
                           } else if (e.code === "Enter" && !e.shiftKey) {
                             e.preventDefault();
-                            handleEdiMessageCallback(
-                              activeChat.chat_id,
-                              messageIndex,
-                              message.id,
-                            );
+                            handleEditMessageCallback(messageIndex, message.id);
                           }
                         }}
                       />
@@ -150,11 +152,7 @@ export function MessageArea() {
                       Edit
                     </ContextMenuItem>
                     <ContextMenuItem
-                      onClick={() =>
-                        dispatch(
-                          handleDeleteMessage(activeChat.chat_id, message.id),
-                        )
-                      }
+                      onClick={() => dispatch(handleDeleteMessage(message))}
                     >
                       Delete
                     </ContextMenuItem>
@@ -162,16 +160,12 @@ export function MessageArea() {
                 ) : null}
               </ContextMenu>
               {editMessageID === message.id && (
-                <div className="flex flex-row justify-end space-x-2">
+                <div className="flex flex-row justify-end gap-2 pb-4">
                   <Button
                     variant="outline"
                     className="w-20"
                     onClick={() =>
-                      handleEdiMessageCallback(
-                        activeChat.chat_id,
-                        messageIndex,
-                        message.id,
-                      )
+                      handleEditMessageCallback(messageIndex, message.id)
                     }
                   >
                     Save
@@ -185,6 +179,35 @@ export function MessageArea() {
                   </Button>
                 </div>
               )}
+              {attachments && attachments.length > 0 ? (
+                <div
+                  className={cn(
+                    "flex flex-wrap gap-4 pb-2",
+                    iAmSender ? "justify-end text-right" : "",
+                  )}
+                >
+                  {attachments.map((attachment) => (
+                    <Tooltip key={attachment.id}>
+                      <TooltipTrigger asChild>
+                        <Link
+                          href={
+                            apiClient.getUri() +
+                            `/attachment?id=${attachment.id}`
+                          }
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-muted-foreground hover:text-foreground text-base hover:underline"
+                        >
+                          {attachment.filename}
+                        </Link>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>Open?</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  ))}
+                </div>
+              ) : null}
             </div>
           );
         })}
@@ -197,9 +220,9 @@ export function ChatContent({
   className,
   ...props
 }: React.ComponentProps<"div">) {
-  const activeChat = useAppSelector(selectActiveChat);
+  const currentChatInfo = useAppSelector(selectCurrentChatInfo);
 
-  if (!activeChat) {
+  if (!currentChatInfo) {
     return (
       <div
         className={cn(
@@ -229,9 +252,9 @@ export function ChatContent({
     >
       <PaneItem justify="start" hint="chat">
         <ItemContent className="flex flex-row items-end space-x-4">
-          <ItemTitle className="text-lg">{activeChat.fullname}</ItemTitle>
+          <ItemTitle className="text-lg">{currentChatInfo.fullname}</ItemTitle>
           <ItemDescription className="text-base">
-            {activeChat.username}
+            {currentChatInfo.username}
           </ItemDescription>
         </ItemContent>
         <ItemActions>

@@ -4,13 +4,11 @@ import * as z from "zod";
 import apiClient from "@/lib/api/axios";
 import { AppThunk, RootState } from "@/lib/store";
 
+import { UserNotLoadedError } from "./error";
 import {
-  ChatNotFoundError,
-  ChatWithUserExistsError,
-  MessageNotFoundError,
-  UserNotLoadedError,
-} from "./error";
-import {
+  type Attachment,
+  type AttachmentArray,
+  AttachmentArraySchema,
   type ChatInfo,
   type ChatInfoArray,
   ChatInfoArraySchema,
@@ -18,9 +16,11 @@ import {
   type ID,
   type Message,
   MessageAnnouncementSchema,
-  MessageArray,
+  type MessageArray,
   MessageArraySchema,
+  type MessageID,
   type User,
+  type UserID,
   UserNameSchema,
   UserSchema,
 } from "./schema";
@@ -29,8 +29,11 @@ interface ChatState {
   user?: User;
   error?: string;
   chatsInfo?: ChatInfoArray;
-  chatsMessages?: (MessageArray | undefined)[];
-  activeChatUserID?: ID;
+  currentChat?: {
+    withUser: ID;
+    messages: MessageArray;
+    attachments: AttachmentArray;
+  };
 }
 
 const initialState: ChatState = {};
@@ -61,127 +64,79 @@ export const chatSlice = createSlice({
       if (state.error) console.error(state.error);
     },
     addChat: (state, action: PayloadAction<ChatInfo>) => {
+      if (!state.chatsInfo) state.chatsInfo = [];
+
       const newChat = action.payload;
+      const chatInfo = state.chatsInfo.find((chat) => chat.id === newChat.id);
 
-      if (!state.chatsInfo || !state.chatsMessages) {
-        state.chatsInfo = [];
-        state.chatsMessages = [];
-      } else if (state.chatsInfo.find((chat) => chat.id === newChat.id)) {
-        throw new ChatWithUserExistsError();
-      }
-
-      state.chatsInfo.push(newChat);
-      state.chatsMessages.push(undefined);
-      state.activeChatUserID = newChat.id;
+      if (!chatInfo) state.chatsInfo.push(action.payload);
+      state.currentChat = {
+        withUser: action.payload.id,
+        attachments: [],
+        messages: [],
+      };
     },
-    removeChat: (state, action: PayloadAction<ID>) => {
-      const index = state.chatsInfo?.findIndex(
-        (chat) => chat.id === action.payload,
-      );
-
-      if (index === undefined || index === -1) {
-        throw new ChatNotFoundError();
-      }
-
-      if (state.activeChatUserID === state.chatsInfo![index].id) {
-        state.activeChatUserID = undefined;
-      }
-
-      state.chatsInfo!.splice(index, 1);
-      state.chatsMessages!.splice(index, 1);
+    removeChat: (state, action: PayloadAction<UserID>) => {
+      state.chatsInfo = state.chatsInfo!.filter((v) => v.id !== action.payload);
+      state.currentChat = undefined;
     },
-    setChats: (state, action: PayloadAction<ChatState["chatsInfo"]>) => {
+    setChatsInfo: (state, action: PayloadAction<ChatState["chatsInfo"]>) => {
       state.chatsInfo = action.payload;
-      state.chatsMessages = state.chatsInfo
-        ? Array(state.chatsInfo.length).fill(undefined)
-        : undefined;
+      state.currentChat = undefined;
     },
-    setActiveChat: (state, action: PayloadAction<ID>) => {
-      if (
-        !state.chatsInfo ||
-        !state.chatsInfo.find((chat) => chat.id === action.payload)
-      ) {
-        throw new ChatNotFoundError();
-      }
-      state.activeChatUserID = action.payload;
+    setCurrentChat: (state, action: PayloadAction<ID>) => {
+      if (state.currentChat?.withUser === action.payload) return;
+      state.currentChat = {
+        withUser: action.payload,
+        messages: [],
+        attachments: [],
+      };
     },
-    setChatMessages: (
+    setChatData: (
       state,
-      action: PayloadAction<{ chatID: ID; messages: MessageArray }>,
+      action: PayloadAction<{
+        messages: MessageArray;
+        attachments: AttachmentArray;
+      }>,
     ) => {
-      const index = state.chatsInfo?.findIndex(
-        (chat) => chat.chat_id == action.payload.chatID,
-      );
-
-      if (index === undefined || index === -1) {
-        throw new ChatNotFoundError();
-      }
-
-      state.chatsMessages![index] = action.payload.messages;
+      state.currentChat!.attachments = action.payload.attachments;
+      state.currentChat!.messages = action.payload.messages;
     },
-    putMessage: (state, action: PayloadAction<Message>) => {
-      const index = state.chatsInfo?.findIndex(
-        (chat) => chat.chat_id == action.payload.chat_id,
+    putMessage: (
+      state,
+      action: PayloadAction<{ message: Message; attachments: AttachmentArray }>,
+    ) => {
+      if (!state.currentChat) return;
+      const i = state.currentChat.messages.findIndex(
+        (v) => v.id === action.payload.message.id,
       );
 
-      if (index === undefined || index === -1) {
-        throw new ChatNotFoundError();
-      }
-
-      const messages = state.chatsMessages![index];
-      const messageIndex = messages?.findIndex(
-        (message) => message.id == action.payload.id,
-      );
-
-      if (!messages || messageIndex === undefined) {
-        state.chatsMessages![index] = [];
-        state.chatsMessages![index].push(action.payload);
-      } else if (messageIndex === -1) {
-        messages.push(action.payload);
+      if (i === -1) {
+        state.currentChat.messages.push(action.payload.message);
+        state.currentChat.attachments = [
+          ...state.currentChat.attachments,
+          ...action.payload.attachments,
+        ];
       } else {
-        messages[messageIndex] = action.payload;
+        state.currentChat.messages[i] = action.payload.message;
       }
     },
-    deleteMessage: (
-      state,
-      action: PayloadAction<{ chatID: ID; messageID: ID }>,
-    ) => {
-      const index = state.chatsInfo?.findIndex(
-        (chat) => chat.chat_id == action.payload.chatID,
+    deleteMessage: (state, action: PayloadAction<MessageID>) => {
+      state.currentChat!.messages = state.currentChat!.messages.filter(
+        (v) => v.id !== action.payload,
       );
-
-      if (index === undefined || index === -1) {
-        throw new ChatNotFoundError();
-      }
-
-      const messages = state.chatsMessages![index]!;
-      const messageIndex = messages.findIndex(
-        (message) => message.id == action.payload.messageID,
+      state.currentChat!.attachments = state.currentChat!.attachments.filter(
+        (v) => v.message_id !== action.payload,
       );
-
-      if (messageIndex === -1) {
-        throw MessageNotFoundError;
-      }
-
-      messages.splice(messageIndex, 1);
+    },
+    addAttachment: (state, action: PayloadAction<Attachment>) => {
+      state.currentChat?.attachments.push(action.payload);
     },
     editMessage: (
       state,
-      action: PayloadAction<{
-        chatID: ID;
-        messageIndex: number;
-        content: string;
-      }>,
+      action: PayloadAction<{ messageIndex: number; content: string }>,
     ) => {
-      const index = state.chatsInfo?.findIndex(
-        (chat) => chat.chat_id == action.payload.chatID,
-      );
-
-      if (index === undefined || index === -1) {
-        throw new ChatNotFoundError();
-      }
-
-      state.chatsMessages![index]![action.payload.messageIndex].content =
+      state.currentChat!.messages[action.payload.messageIndex].content =
         action.payload.content;
     },
   },
@@ -190,18 +145,12 @@ export const chatSlice = createSlice({
 export const selectUser = (state: RootState) => state.chat.user;
 export const selectError = (state: RootState) => state.chat.error;
 export const selectChatsInfo = (state: RootState) => state.chat.chatsInfo;
+export const selectCurrentChat = (state: RootState) => state.chat.currentChat;
 
-export const selectActiveChat = (state: RootState) => {
-  if (!state.chat.chatsInfo) return undefined;
-  const id = state.chat.activeChatUserID;
-  return id ? state.chat.chatsInfo.find((chat) => chat.id === id) : undefined;
-};
-
-export const selectActiveChatMessages = (state: RootState) => {
-  const id = state.chat.activeChatUserID;
-  const index = state.chat.chatsInfo?.findIndex((chat) => chat.id === id);
-  if (index === undefined || index === -1) return undefined;
-  return state.chat.chatsMessages ? state.chat.chatsMessages[index] : undefined;
+export const selectCurrentChatInfo = (state: RootState) => {
+  return state.chat.chatsInfo?.find(
+    (v) => v.id == state.chat.currentChat?.withUser,
+  );
 };
 
 export const loadUser = (): AppThunk => {
@@ -225,32 +174,37 @@ export const loadChats = (): AppThunk => {
       .get("/user/chats")
       .then((resp) => {
         const res = ChatInfoArraySchema.safeParse(resp.data);
-        if (res.success) dispatch(setChats(res.data));
+        if (res.success) dispatch(setChatsInfo(res.data));
         else dispatch(setError(error));
       })
       .catch(() => dispatch(setError(error)));
   };
 };
 
-export const loadChatMessages = (chatID: ID): AppThunk => {
+export const loadChat = (chatID: ID): AppThunk => {
   return async (dispatch) => {
-    const error = "Could not load messages for this chat";
-    apiClient
-      .get("/chat/messages", {
+    try {
+      const messagesResp = await apiClient.get("/chat/messages", {
         params: {
           chat_id: chatID,
           since: 0,
-          count: 10000,
-          // TODO: set since, until, count (pagination)
         },
-      })
-      .then((resp) => {
-        const res = MessageArraySchema.safeParse(resp.data);
-        if (res.success) {
-          dispatch(setChatMessages({ chatID: chatID, messages: res.data }));
-        }
-      })
-      .catch(() => dispatch(setError(error)));
+      });
+
+      const attachmentsResp = await apiClient.get("/chat/attachments", {
+        params: {
+          chat_id: chatID,
+        },
+      });
+
+      const messages = MessageArraySchema.parse(messagesResp.data);
+      const attachments = AttachmentArraySchema.parse(attachmentsResp.data);
+
+      dispatch(setChatData({ messages: messages, attachments: attachments }));
+    } catch (error) {
+      console.log(error);
+      dispatch(setError("Could not load messages for this chat"));
+    }
   };
 };
 
@@ -265,68 +219,43 @@ export const leaveChat = (chatID: ID, withUserID: ID): AppThunk => {
 };
 
 export const handleIncomingMessage = (data: unknown): AppThunk => {
-  return (dispatch) => {
+  return async (dispatch) => {
     try {
       const res = MessageAnnouncementSchema.parse(JSON.parse(data as string));
 
       if (res.announcement_type === "message/put") {
-        dispatch(putMessage(res.message));
+        dispatch(putMessage({ message: res.message, attachments: [] }));
       } else if (res.announcement_type === "message/delete") {
-        dispatch(
-          deleteMessage({
-            chatID: res.message.chat_id,
-            messageID: res.message.id,
-          }),
-        );
+        dispatch(deleteMessage(res.message.id));
+      } else if (res.announcement_type === "message/attachment") {
+        dispatch(addAttachment(res.attachment));
       }
-
-      /* eslint-disable-next-line @typescript-eslint/no-unused-vars */
     } catch (error) {
+      console.log(error);
       dispatch(setError("Could not load incoming messages"));
     }
   };
 };
 
-export const handleDeleteMessage = (chatID: ID, messageID: ID): AppThunk => {
-  return async (dispatch, getState) => {
-    const state = getState();
-
-    const index = state.chat.chatsInfo?.findIndex(
-      (chat) => chat.chat_id === chatID,
-    );
-    if (index === undefined || index === -1) {
-      throw new ChatNotFoundError();
-    }
-
+export const handleDeleteMessage = (message: Message): AppThunk => {
+  return async (dispatch) => {
     const error = "Could not delete message";
     apiClient
       .post("/message/delete", {
-        id: messageID,
-        chat_id: chatID,
+        id: message.id,
+        chat_id: message.chat_id,
       })
-      .then(() =>
-        dispatch(deleteMessage({ chatID: chatID, messageID: messageID })),
-      )
+      .then(() => dispatch(deleteMessage(message.id)))
       .catch(() => dispatch(setError(error)));
   };
 };
 
 export const handleEditMessage = (
-  chatID: ID,
   messageIndex: number,
   messageID: ID,
   newContent: string,
 ): AppThunk => {
-  return async (dispatch, getState) => {
-    const state = getState();
-
-    const index = state.chat.chatsInfo?.findIndex(
-      (chat) => chat.chat_id === chatID,
-    );
-    if (index === undefined || index === -1) {
-      throw new ChatNotFoundError();
-    }
-
+  return async (dispatch) => {
     const error = "Could not edit message";
     apiClient
       .post("/message/edit", {
@@ -336,7 +265,6 @@ export const handleEditMessage = (
       .then(() =>
         dispatch(
           editMessage({
-            chatID: chatID,
             messageIndex: messageIndex,
             content: newContent,
           }),
@@ -353,11 +281,12 @@ export const {
   setError,
   addChat,
   removeChat,
-  setChats,
-  setActiveChat,
-  setChatMessages,
+  setChatData,
+  setChatsInfo,
   putMessage,
   deleteMessage,
+  setCurrentChat,
+  addAttachment,
   editMessage,
 } = chatSlice.actions;
 

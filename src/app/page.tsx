@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 
 import { ChatContent } from "@/components/chat-content";
 import { ChatSidebar } from "@/components/chat-sidebar";
@@ -20,7 +20,11 @@ export default function Home() {
   useEnsureSession(); /* Automatically redirects to login if unauthorized. */
 
   const dispatch = useAppDispatch();
-  useHandleWebSocketConnection((e) => dispatch(handleIncomingMessage(e.data)));
+  const onWebSocketMessage = useCallback(
+    (e: MessageEvent) => dispatch(handleIncomingMessage(e.data)),
+    [dispatch],
+  );
+  useHandleWebSocketConnection(onWebSocketMessage);
 
   useEffect(() => {
     dispatch(loadUser());

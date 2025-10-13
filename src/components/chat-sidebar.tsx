@@ -17,10 +17,10 @@ import { Spinner } from "./ui/spinner";
 import { useAppDispatch, useAppSelector } from "@/hooks/redux";
 import {
   loadChats,
-  selectActiveChat,
   selectChatsInfo,
+  selectCurrentChat,
   selectUser,
-  setActiveChat,
+  setCurrentChat,
 } from "@/lib/features/chat/slice";
 
 export function ChatSearchbar() {
@@ -33,7 +33,7 @@ export function ChatSidebar({
 }: React.ComponentProps<"div">) {
   const user = useAppSelector(selectUser);
   const chats = useAppSelector(selectChatsInfo);
-  const activeChat = useAppSelector(selectActiveChat);
+  const currentChat = useAppSelector(selectCurrentChat);
 
   const dispatch = useAppDispatch();
 
@@ -69,11 +69,11 @@ export function ChatSidebar({
                       variant="ghost"
                       className={cn(
                         "flex h-full w-full flex-row justify-start overflow-hidden border py-6",
-                        chatInfo.id == activeChat?.id
+                        chatInfo.id == currentChat?.withUser
                           ? "bg-accent text-accent-foreground dark:bg-accent/50"
                           : "",
                       )}
-                      onClick={() => dispatch(setActiveChat(chatInfo.id))}
+                      onClick={() => dispatch(setCurrentChat(chatInfo.id))}
                     >
                       <span className="pr-2">{chatInfo.fullname}</span>
                       <span className="text-muted-foreground">
