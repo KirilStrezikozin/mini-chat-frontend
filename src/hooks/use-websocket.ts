@@ -14,16 +14,26 @@ export function useHandleWebSocketConnection(
       apiUri.protocol = "wss:";
       apiUri.pathname += "/auth/ws";
 
-      apiClient
-        .get("/auth/ws/token")
-        .then(() => {
-          const newWs = new WebSocket(apiUri);
-          newWs.onmessage = (e) => {
-            return onMessage ? onMessage(e) : undefined;
-          };
-          setWs(newWs);
-        })
-        .catch((error) => console.error(error));
+      const callback = () => {
+        apiClient
+          .get("/auth/ws/token")
+          .then(() => {
+            const newWs = new WebSocket(apiUri);
+            newWs.onmessage = (e) => {
+              return onMessage ? onMessage(e) : undefined;
+            };
+            newWs.onclose = () =>
+              setTimeout(callback, 5000); /* retry connection. */
+            //newWs.onerror = () => callback();
+            setWs(newWs);
+          })
+          .catch((error) => {
+            console.error(error);
+            setTimeout(callback, 5000);
+          });
+      };
+
+      callback();
     }
 
     return () => {
