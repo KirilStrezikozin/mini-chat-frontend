@@ -1,45 +1,94 @@
 "use client";
 
 import apiClient from "@/lib/api/axios";
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
+
+const reconectDelay = Number(process.env.WEBSOCKET_RECONNECT_DELAY_MS) || 5000;
 
 export function useHandleWebSocketConnection(
   onMessage?: (e: MessageEvent) => void,
 ) {
-  const [ws, setWs] = useState<WebSocket | undefined>(undefined);
+  const wsRef = useRef<WebSocket>(undefined);
+  const stateRef = useRef<"disconnected" | "connecting" | "connected">(
+    "disconnected",
+  );
+  const onMessageRef = useRef(onMessage);
+  const timeoutIDRef = useRef<NodeJS.Timeout>(null);
 
   useEffect(() => {
-    if (!ws) {
-      const apiUri = new URL(apiClient.getUri());
-      apiUri.protocol = "wss:";
-      apiUri.pathname += "/auth/ws";
+    onMessageRef.current = onMessage;
+  }, [onMessage]);
 
-      const callback = () => {
-        apiClient
-          .get("/auth/ws/token")
-          .then(() => {
-            const newWs = new WebSocket(apiUri);
-            newWs.onmessage = (e) => {
-              return onMessage ? onMessage(e) : undefined;
-            };
-            newWs.onclose = () =>
-              setTimeout(callback, 5000); /* retry connection. */
-            //newWs.onerror = () => callback();
-            setWs(newWs);
-          })
-          .catch((error) => {
-            console.error(error);
-            setTimeout(callback, 5000);
-          });
-      };
-
-      callback();
+  useEffect(() => {
+    //console.log("mount", stateRef.current);
+    if (stateRef.current !== "disconnected") {
+      //console.log("websocket: connect skipped");
+      stateRef.current = "connecting";
+      return;
     }
 
-    return () => {
-      if (ws && ws.readyState === WebSocket.OPEN) ws.close(1000);
-    };
-  }, [ws, onMessage]);
+    const apiUri = new URL(apiClient.getUri());
+    apiUri.protocol = "wss:";
+    apiUri.pathname += "/auth/ws";
 
-  return ws;
+    const connect = () => {
+      //console.log("websocket: connecting...");
+      stateRef.current = "connecting";
+
+      const retry = () => {
+        if (timeoutIDRef.current) clearTimeout(timeoutIDRef.current);
+        timeoutIDRef.current = setTimeout(connect, reconectDelay);
+      };
+
+      apiClient
+        .get("/auth/ws/token")
+        .then(() => {
+          if (stateRef.current !== "connecting") {
+            //console.log("websocket: creation skipped");
+            return;
+          }
+
+          //console.log("websocket: acquired token");
+          const newWs = new WebSocket(apiUri);
+          //console.log("websocket: connection accepted");
+
+          newWs.onmessage = (e) => {
+            //console.log("websocket: message received");
+            if (onMessageRef.current) onMessageRef.current(e);
+          };
+
+          newWs.onclose = () => {
+            //console.log("websocket: close/error event");
+
+            if (stateRef.current === "connected") {
+              //console.log("websocket: scheduled reconnect");
+              stateRef.current = "disconnected";
+              retry();
+            }
+          };
+
+          newWs.onerror = () => newWs.close();
+
+          //console.log(stateRef.current);
+          wsRef.current = newWs;
+          stateRef.current = "connected";
+        })
+        .catch((error) => {
+          //console.error("websocket: token fetch failed:", error);
+          stateRef.current = "disconnected";
+          //console.log("websocket: scheduled reconnect");
+          retry();
+        });
+    };
+
+    connect();
+
+    return () => {
+      //console.log("unmount");
+      stateRef.current = "disconnected";
+      wsRef.current?.close(1000);
+      wsRef.current = undefined;
+      if (timeoutIDRef.current) clearTimeout(timeoutIDRef.current);
+    };
+  }, []);
 }
