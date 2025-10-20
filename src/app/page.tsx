@@ -12,20 +12,12 @@ import {
 
 import { useAppDispatch } from "@/hooks/redux";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useSession } from "@/hooks/use-session";
+import { useEnsureSession } from "@/hooks/use-session";
 import { useHandleWebSocketConnection } from "@/hooks/use-websocket";
 import { handleIncomingMessage, loadUser } from "@/lib/features/chat/slice";
-import { useRouter } from "next/navigation";
 
 export default function Home() {
-  const session = useSession();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (session && !session.authorized) {
-      router.push("/login");
-    }
-  }, [session, router]);
+  useEnsureSession();
 
   const dispatch = useAppDispatch();
   const onWebSocketMessage = useCallback(
