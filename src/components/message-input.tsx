@@ -28,7 +28,7 @@ export default function MessageInput() {
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
 
   const handleSend = useCallback(async () => {
