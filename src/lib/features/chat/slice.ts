@@ -18,7 +18,6 @@ import {
   MessageAnnouncementSchema,
   type MessageArray,
   MessageArraySchema,
-  type MessageID,
   type User,
   type UserID,
   UserNameSchema,
@@ -30,6 +29,7 @@ interface ChatState {
   error?: string;
   chatsInfo?: ChatInfoArray;
   currentChat?: {
+    id: ID;
     withUser: ID;
     messages: MessageArray;
     attachments: AttachmentArray;
@@ -71,6 +71,7 @@ export const chatSlice = createSlice({
 
       if (!chatInfo) state.chatsInfo.push(action.payload);
       state.currentChat = {
+        id: action.payload.chat_id,
         withUser: action.payload.id,
         attachments: [],
         messages: [],
@@ -84,10 +85,14 @@ export const chatSlice = createSlice({
       state.chatsInfo = action.payload;
       state.currentChat = undefined;
     },
-    setCurrentChat: (state, action: PayloadAction<ID>) => {
-      if (state.currentChat?.withUser === action.payload) return;
+    setCurrentChat: (
+      state,
+      action: PayloadAction<{ withUser: ID; chatID: ID }>,
+    ) => {
+      if (state.currentChat?.withUser === action.payload.withUser) return;
       state.currentChat = {
-        withUser: action.payload,
+        id: action.payload.chatID,
+        withUser: action.payload.withUser,
         messages: [],
         attachments: [],
       };
@@ -106,7 +111,12 @@ export const chatSlice = createSlice({
       state,
       action: PayloadAction<{ message: Message; attachments: AttachmentArray }>,
     ) => {
-      if (!state.currentChat) return;
+      if (
+        !state.currentChat ||
+        action.payload.message.chat_id !== state.currentChat.id
+      )
+        return;
+
       const i = state.currentChat.messages.findIndex(
         (v) => v.id === action.payload.message.id,
       );
@@ -121,15 +131,23 @@ export const chatSlice = createSlice({
         state.currentChat.messages[i] = action.payload.message;
       }
     },
-    deleteMessage: (state, action: PayloadAction<MessageID>) => {
+    deleteMessage: (state, action: PayloadAction<{ id: ID; chat_id: ID }>) => {
+      if (!state.currentChat || action.payload.chat_id !== state.currentChat.id)
+        return;
+
       state.currentChat!.messages = state.currentChat!.messages.filter(
-        (v) => v.id !== action.payload,
+        (v) => v.id !== action.payload.id,
       );
       state.currentChat!.attachments = state.currentChat!.attachments.filter(
-        (v) => v.message_id !== action.payload,
+        (v) => v.message_id !== action.payload.id,
       );
     },
     addAttachment: (state, action: PayloadAction<Attachment>) => {
+      const message = state.currentChat!.messages.find(
+        (v) => v.id !== action.payload.message_id,
+      );
+      if (!message) return;
+
       state.currentChat?.attachments.push(action.payload);
     },
     editMessage: (
@@ -226,7 +244,7 @@ export const handleIncomingMessage = (data: unknown): AppThunk => {
       if (res.announcement_type === "message/put") {
         dispatch(putMessage({ message: res.message, attachments: [] }));
       } else if (res.announcement_type === "message/delete") {
-        dispatch(deleteMessage(res.message.id));
+        dispatch(deleteMessage(res.message));
       } else if (res.announcement_type === "message/attachment") {
         dispatch(addAttachment(res.attachment));
       }
@@ -245,7 +263,9 @@ export const handleDeleteMessage = (message: Message): AppThunk => {
         id: message.id,
         chat_id: message.chat_id,
       })
-      .then(() => dispatch(deleteMessage(message.id)))
+      .then(() =>
+        dispatch(deleteMessage({ id: message.id, chat_id: message.chat_id })),
+      )
       .catch(() => dispatch(setError(error)));
   };
 };

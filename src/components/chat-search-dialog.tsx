@@ -103,8 +103,14 @@ export function ChatSearchDialog() {
   const selectChat = useCallback(
     (searchResult: ChatSearchResult) => {
       if (loadingChatWithUserID !== undefined) return;
-      else if (chats?.find((chat) => chat.id === searchResult.id)) {
-        dispatch(setCurrentChat(searchResult.id));
+      else {
+        const chat = chats?.find((chat) => chat.id === searchResult.id);
+        if (chat) {
+          dispatch(
+            setCurrentChat({ chatID: chat.chat_id, withUser: searchResult.id }),
+          );
+          return;
+        }
       }
 
       setLoadingChatWithUserID(searchResult.id);

@@ -73,7 +73,14 @@ export function ChatSidebar({
                           ? "bg-accent text-accent-foreground dark:bg-accent/50"
                           : "",
                       )}
-                      onClick={() => dispatch(setCurrentChat(chatInfo.id))}
+                      onClick={() =>
+                        dispatch(
+                          setCurrentChat({
+                            chatID: chatInfo.chat_id,
+                            withUser: chatInfo.id,
+                          }),
+                        )
+                      }
                     >
                       <span className="pr-2">{chatInfo.fullname}</span>
                       <span className="text-muted-foreground">
