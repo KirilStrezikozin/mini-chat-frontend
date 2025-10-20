@@ -50,7 +50,6 @@ export default function MessageInput() {
 
       const message = MessageSchema.parse(resp.data);
 
-      console.log(selectedFiles);
       const attachments = await Promise.all(
         selectedFiles.map(async (file) => {
           const resp = await apiClient.post("/message/attachment", {
@@ -69,8 +68,6 @@ export default function MessageInput() {
         }),
       );
 
-      // TODO: fetch attachments for all loaded messages on chat change.
-
       dispatch(putMessage({ message: message, attachments: attachments }));
       inputRef.current!.value = "";
     } catch (error) {
@@ -86,7 +83,6 @@ export default function MessageInput() {
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
-    console.log(files);
     if (!files) return;
 
     setSelectedFiles((prev) => {
